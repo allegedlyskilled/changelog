@@ -2,6 +2,8 @@
 
 A Claude Code skill that keeps a project's changelog current without anyone asking. After a change a user would notice, it writes the entry where the repo records changes: the changelog file itself, a fragment file for changesets, towncrier, scriv, changie or reno, or the commit subject when release-please, semantic-release or git-cliff build the changelog from commits. It matches the file's existing format, picks the heading from the version file and the tags, and writes entries in plain language for the people who use the project.
 
+[examples/](examples/) shows what it writes in each kind of repo.
+
 It doesn't trust the branch name. On a feature branch with an outdated changelog, it compares the changelog with the version tags, fills in the releases it missed using the tags' dates, and moves entries that already shipped out of Unreleased.
 
 ## Install
