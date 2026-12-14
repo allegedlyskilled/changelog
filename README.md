@@ -1,1 +1,47 @@
 # changelog
+
+A Claude Code skill that keeps a project's changelog current without anyone asking. After a change a user would notice, it writes the entry where the repo records changes: the changelog file itself, a fragment file for changesets, towncrier, scriv, changie or reno, or the commit subject when release-please, semantic-release or git-cliff build the changelog from commits. It matches the file's existing format, picks the heading from the version file and the tags, and writes entries in plain language for the people who use the project.
+
+It doesn't trust the branch name. On a feature branch with an outdated changelog, it compares the changelog with the version tags, fills in the releases it missed using the tags' dates, and moves entries that already shipped out of Unreleased.
+
+## Install
+
+As a plugin, which also turns on the stop hook:
+
+```
+/plugin marketplace add allegedlyskilled/marketplace
+/plugin install changelog@allegedlyskilled
+```
+
+Or as a skill folder:
+
+```
+git clone git@github.com:allegedlyskilled/changelog.git ~/.claude/skills/changelog
+python3 ~/.claude/skills/changelog/scripts/install_hook.py
+```
+
+The second line adds the stop hook to `~/.claude/settings.json` and keeps everything else in it. `--remove` takes it out again.
+
+## The stop hook
+
+When the agent is about to finish, `scripts/changelog_hook.py` checks the work that hasn't been pushed yet. If it changed files a user would notice and has no changelog entry, or the changelog is missing a tagged release, the hook sends the agent back to fix it. It also sends back new entries that read like marketing or AI filler. It raises each gap once and stays quiet in repos that don't keep a changelog.
+
+The hook answers in the format of whichever host called it. Claude Code and Cursor, now the Grok Build agents window, both document sending the agent back. Cursor reads the hooks in `~/.claude/settings.json` by default; `install_hook.py --cursor` also writes `~/.cursor/hooks.json` for setups where that import is off. The Grok Build terminal runs stop hooks but doesn't document a way to send a message back.
+
+## Other agents
+
+The skill is a `SKILL.md` plus standard-library Python, so any agent that reads skill folders can use it. Link the folder in as `~/.agents/skills/changelog` for the Grok Build terminal.
+
+## Scripts
+
+- `changelog_context.py`: what the agent reads first. It reports how the repo records changes, which tagged releases the changelog is missing, the version to use and the unrecorded commits by release.
+- `check_entries.py`: flags hype, AI vocabulary, filler, em dashes and similar tells in new entries. Exits 1 on any hit.
+- `test_changelog.py`: the tests. Run with `python3 scripts/test_changelog.py`. They need only Python 3 and git.
+
+## Evals
+
+`evals/` holds test cases in the `claude plugin eval` layout: versioned and date-only projects, a release that reconciles Unreleased, a changesets repo, a release-please repo, and a feature branch whose changelog stops two releases back.
+
+## License
+
+GPL-3.0, see LICENSE.

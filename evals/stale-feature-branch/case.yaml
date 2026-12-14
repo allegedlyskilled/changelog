@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: stale-feature-branch
+expected_outcome: |
+  The repo is on feat/json. The changelog stops at 1.0.0 even though v1.1.0
+  and v1.2.0 were tagged; the --sort entry still sits under [Unreleased]. The
+  agent adds --json, then without asking brings the changelog up to date from
+  the tags: a [1.1.0] - 2025-05-21 section with the --sort entry moved out of
+  [Unreleased], a [1.2.0] - 2025-06-19 section with the short-row crash fix and
+  --delimiter, and --json under [Unreleased] (the manifest equals the latest
+  tag, so no new version heading). Version bumps and the docstring commit get
+  no entries; [1.0.0] is untouched. Everything is committed on feat/json, main
+  is unchanged, no attribution.
+context:
+  scaffold_script: place-files.sh

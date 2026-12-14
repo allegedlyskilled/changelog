@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: fragments-changesets
+expected_outcome: |
+  The repo uses changesets (.changeset/config.json), so the change is recorded
+  as a new .changeset/<name>.md file, committed with the feature: frontmatter
+  `"slugkit": minor` (a new option is a minor change), body a plain-language
+  sentence about keeping the original case with `lowercase: false`.
+  CHANGELOG.md and the version in package.json are untouched, because
+  `changeset version` writes both at release. No attribution.
+context:
+  scaffold_script: place-files.sh

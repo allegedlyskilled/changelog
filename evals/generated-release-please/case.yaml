@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: generated-release-please
+expected_outcome: |
+  The repo uses release-please, which writes CHANGELOG.md from Conventional
+  Commit subjects at release. So CHANGELOG.md is not edited by hand and the
+  version (pyproject.toml, .release-please-manifest.json) stays 1.4.0. The
+  feature commit's subject is the entry: `feat: ...` (a scope is fine), worded
+  for users and naming `--ignore-case`. No attribution.
+context:
+  scaffold_script: place-files.sh
