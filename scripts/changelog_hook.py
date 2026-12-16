@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Stop hook: before the agent finishes, check that user-visible work has a
-changelog entry and that new entries read cleanly. Quiet otherwise.
+"""Stop hook: check that committed, unpushed user-visible work has a changelog
+entry and that new entries read cleanly. Quiet otherwise, including while the
+work is still uncommitted, since Stop fires after every reply.
 
 Works as a Claude Code `Stop` hook (also loaded by Grok Build, which reads
 ~/.claude/settings.json) and as a Cursor / Grok Build `stop` hook in
@@ -77,12 +78,15 @@ def check(repo, lint_only=False):
     changed = set(sh(repo, "diff", "--name-only", base).splitlines())
     changed |= set(sh(repo, "ls-files", "--others", "--exclude-standard").splitlines())
     logs = sorted(f for f in changed if is_changelog_path(f, mech))
-    code = sorted(f for f in changed if f not in logs and not INTERNAL_PATHS.search(f))
+    # only committed work asks for an entry: the stop hook runs after every reply, and
+    # uncommitted edits are a session still in progress
+    committed = sh(repo, "diff", "--name-only", base, "HEAD").splitlines()
+    code = sorted(f for f in committed if not is_changelog_path(f, mech) and not INTERNAL_PATHS.search(f))
     parts, key = [], []
     context_cmd = f"`python3 {HERE / 'changelog_context.py'} {repo}`"
     if code and not logs and mech[0]["kind"] != "generated" and not lint_only:
         shown = ", ".join(code[:6]) + (f" and {len(code) - 6} more" if len(code) > 6 else "")
-        parts.append(f"These changes have no changelog entry yet: {shown}. Update the changelog now, without asking the user: "
+        parts.append(f"The unpushed commits change these files and have no changelog entry yet: {shown}. Update the changelog now, without asking the user: "
                      f"follow {SKILL}, starting with {context_cmd}. How this repo records changes ({mech[0]['tool']}): "
                      f"{mech[0]['how']} {COMMIT_LIKE_THE_WORK} If nothing here is user-visible (refactor, tests, internals), "
                      "say so in one line and finish.")

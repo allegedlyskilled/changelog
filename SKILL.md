@@ -2,10 +2,10 @@
 name: changelog
 description: |
   Keep a project's changelog current in plain language whenever code changes
-  that a user of the project would notice. Use this after finishing any
-  feature, fix, behaviour change, removal or performance work in a repo,
-  right before or as part of the commit, even if nobody mentioned the
-  changelog. Also use it when the user says "update the changelog", "release
+  that a user of the project would notice. Use this once, when a session's
+  work is wrapped up: right before a commit, push, pull request or release,
+  or when the user says they are done, even if nobody mentioned the
+  changelog. Not after each edit, reply or answered question in between. Also use it when the user says "update the changelog", "release
   notes", "what changed since", "cut a release", "bump the version", or asks
   whether the changelog is up to date. Runs on its own: never ask the
   developer whether to update the changelog, just do it. Works out how the
@@ -28,7 +28,7 @@ The scripts named below live in the `scripts/` folder next to this file; `<skill
 
 Two moments:
 
-1. **You just finished a code change** in a repo that keeps a changelog (a changelog file, a fragment folder, a release tool) or declares a version. Before you commit, or in the same commit, record the change. You know better than anyone what you built and why it matters, and that knowledge evaporates once the task is over. This is the primary moment; do not wait to be asked. If the stop hook is installed (see the end of this file) it sends you back here when you forget, but the skill does not depend on it.
+1. **The session's work is wrapping up** in a repo that keeps a changelog (a changelog file, a fragment folder, a release tool) or declares a version: you are about to commit, push or open a pull request, or the user says they are done. Record everything user-visible from the session then, in one update. When you may not commit (Step 6), the user saying they are done ("that's all for today", "I'll review and commit it") is the moment: write the entry and leave it uncommitted. If they never say so, the entry waits; the stop hook catches it once they commit. Don't touch the changelog after each edit, reply or question along the way; a long session that changes one feature five times gets one entry for where it ended up, not five. You still know what you built and why it matters at this point, and that knowledge is gone once the session ends. This is the primary moment; do not wait to be asked. If the stop hook is installed (see the end of this file) it sends you back here when committed work has no entry, but the skill does not depend on it.
 2. **The user asks** for a changelog update, a release, a version bump, or "what changed since X". Here git history is your main source, and the job is as much reconciliation as writing.
 
 **Don't ask, do it.** The developer should never have to request a changelog update or answer a question about one. Decide from the repo, write the entries, and say in one line what you recorded. Writing the entry is automatic; committing it is not (Step 6). That includes catching up an outdated changelog (Step 3): if releases are missing, fill them in as part of the same update. The only things to leave alone without asking are released sections that already exist and anything that rewrites pushed history.
@@ -215,7 +215,33 @@ Never commit on this skill's say-so. Commit the changelog only when this session
 
 Neither one: leave the changelog edit or fragment uncommitted beside the work, don't amend or reword any commit, and end your reply with one line saying the entry is written but not committed. A commit the user made themselves is not permission to add one of yours on top.
 
-When it is allowed: if the code change is not yet committed, the changelog edit or fragment belongs in the same commit; a change and its entry are one unit of work. If the code is already committed, make a separate commit in the repo's existing commit style (check `git log --oneline -20`), with a subject like `Update changelog for 0.3.0` or `docs: changelog for --dry-run`, whichever matches the history. Sections you backfilled for missed releases go in a commit of their own, apart from the entry for today's work, so either can be reverted alone. In a generated-changelog repo there is no separate commit: get the feature commit's subject right. If the commit you just made is the latest one and not yet pushed, reword it with `git commit --amend`; if it is older or already pushed, leave it and mention it in one line. Stage the files you changed by name rather than `git add -A`, and look at `git status` first: running tests leaves `__pycache__`, `.pytest_cache` and similar behind, and committing them is the kind of mess the project owner would never make. No attribution lines.
+When it is allowed: if the code change is not yet committed, the changelog edit or fragment belongs in the same commit; a change and its entry are one unit of work. If the code is already committed, make a separate commit. Sections you backfilled for missed releases go in a commit of their own, apart from the entry for today's work, so either can be reverted alone. In a generated-changelog repo there is no separate commit: get the feature commit's subject right. If the commit you just made is the latest one and not yet pushed, reword it with `git commit --amend`; if it is older or already pushed, leave it and mention it in one line. Stage the files you changed by name rather than `git add -A`, and look at `git status` first: running tests leaves `__pycache__`, `.pytest_cache` and similar behind, and committing them is the kind of mess the project owner would never make.
+
+### Commit messages
+
+The same rules apply whether the user asked for the commit or the repo's instructions let you commit on your own. What decides the wording, in order:
+
+1. **A message the user gave you.** Use it as written.
+2. **The repo's own instructions** (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING`): a subject format, a ticket prefix, a length limit. When you commit on your own, these are what gave you permission, so follow their format too.
+3. **The history.** Run `git log --format=%s -20` and copy what the recent subjects do: Conventional Commits or plain sentences, capitalisation, tense, scopes, ticket prefixes, trailing full stop or none. If it is mixed, follow the newest ten.
+
+What goes in the subject:
+
+| The commit holds | Subject |
+|---|---|
+| The work and its entry or fragment together | The work, in the repo's style (`Add --dry-run to the CLI`, `feat(cli): add --dry-run`). Don't mention the changelog; the entry rides along. |
+| Only today's entries, the code was already committed | `Add changelog entry for --dry-run`, or `docs(changelog): add --dry-run` in a Conventional Commits repo |
+| Catch-up sections for missed releases | `Add changelog sections for 1.1.0 and 1.2.0`, or `docs(changelog): backfill 1.1.0 and 1.2.0` |
+| A release: the version bump and the dated section | Copy the repo's last release commit exactly (`Release 1.4.0`, `chore(release): 1.4.0`, `Bump to 1.4.0`); `git log --format=%s -- <changelog>` shows it |
+| Reconciling: reverted, duplicated or misfiled entries | `Fix changelog for 0.3.0`, or `docs(changelog): drop reverted dark mode entry` |
+| Generated-changelog repo | The subject is the release note: `feat: export a calendar view as an .ics file`, `fix: events no longer appear twice after a sync`, `feat!:` or a `BREAKING CHANGE:` footer for breaking changes. Run it through `check_entries.py --file -` |
+
+Rules for every one of them:
+
+- Imperative, one line, under about 65 characters. Name the version or the user-facing thing, not the file: `CHANGELOG.md` and "update changelog" with nothing after it tell a reader nothing.
+- A body only when it adds something the subject can't: which releases were backfilled and from which tags, or why an entry was removed. No list of the entries; the diff shows them.
+- No `Co-Authored-By`, `Generated with`, session links, tool or assistant names, or emoji, unless the repo's written policy requires a disclosure line; then write exactly what the policy asks for. Never add `Signed-off-by` yourself.
+- Never commit with `--no-verify`. If a hook rejects the message, reword it to pass.
 
 ## Layout reference (Keep a Changelog)
 
@@ -242,7 +268,7 @@ Newest section first. Blank line between sections and between a heading and its 
 
 ## Stop hook: updates without anyone asking
 
-The skill description makes an agent reach for this skill after a change, but an agent can still forget. The stop hook closes that gap. `scripts/changelog_hook.py` runs when the agent is about to finish. In a repo that keeps a changelog, if the unpushed work changes files a user would notice and no changelog entry or fragment was written, it sends the agent back to write one, without asking the user, including any releases the changelog is missing. If new entries trip the sentence-level check, it sends the agent back to reword them, including entries it just asked for. In repos whose changelog is generated from commits it checks the wording of the unpushed commit subjects instead. It stays quiet everywhere else and never raises the same gap twice. It follows Step 6 on committing: entries and catch-up sections are committed only when the user asked for a commit this session or the repo's agent instructions say to; otherwise they stay uncommitted for the developer to look at.
+The skill description makes an agent reach for this skill after a change, but an agent can still forget. The stop hook closes that gap. `scripts/changelog_hook.py` runs every time the agent finishes a reply, so it only looks at committed work: uncommitted edits, questions and answers in the middle of a session never set it off. In a repo that keeps a changelog, if the unpushed commits change files a user would notice and no changelog entry or fragment was written, it sends the agent back to write one, without asking the user, including any releases the changelog is missing. If new entries trip the sentence-level check, it sends the agent back to reword them, including entries it just asked for. In repos whose changelog is generated from commits it checks the wording of the unpushed commit subjects instead. It stays quiet everywhere else and never raises the same gap twice. It follows Step 6 on committing: entries and catch-up sections are committed only when the user asked for a commit this session or the repo's agent instructions say to; otherwise they stay uncommitted for the developer to look at.
 
 Installed as a Claude Code plugin, the hook comes with it (`hooks/hooks.json`). Installed as a skill folder, turn it on once per machine:
 

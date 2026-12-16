@@ -262,15 +262,21 @@ class Hook(unittest.TestCase):
         r = Repo().write("a.py", "1").commit("one").write("a.py", "2")
         self.assertIsNone(r.hook({"hook_event_name": "Stop"}))
 
+    def test_uncommitted_work_is_quiet_until_committed(self):
+        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").write("cli.py", "1")
+        self.assertIsNone(r.hook({"hook_event_name": "Stop"}))  # mid-session: every reply ends in Stop
+        r.commit("two")
+        self.assertIn("cli.py", r.hook({"hook_event_name": "Stop"})["reason"])
+
     def test_missing_entry_claude_then_quiet(self):
-        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2")
+        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").commit("two")
         out = r.hook({"hook_event_name": "Stop", "stop_hook_active": False})
         self.assertEqual(out["decision"], "block"); self.assertIn("app.py", out["reason"])
         self.assertIsNone(r.hook({"hook_event_name": "Stop"}))  # said once for this state
         self.assertIsNone(r.hook({"hook_event_name": "Stop", "stop_hook_active": True}))
 
     def test_entry_written_after_the_hook_is_still_linted(self):
-        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2")
+        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").commit("two")
         self.assertIn("no changelog entry", r.hook({"hook_event_name": "Stop"})["reason"])
         # the agent continues, writes a hypey entry, and stops again with stop_hook_active set
         r.write("CHANGELOG.md", KAC.replace("## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n- Robust saving — seamless.\n"))
@@ -285,6 +291,7 @@ class Hook(unittest.TestCase):
         wt = Repo()  # only for a temp dir that gets cleaned up
         git(r.path, "worktree", "add", "-q", str(wt.path / "wt"))
         (wt.path / "wt" / "app.py").write_text("2")
+        git(wt.path / "wt", "commit", "-qam", "two")
         ev = {"hook_event_name": "Stop", "cwd": str(wt.path / "wt")}
         run = lambda: subprocess.run([sys.executable, str(HERE / "changelog_hook.py")], input=json.dumps(ev),
                                      capture_output=True, text=True)
@@ -293,7 +300,7 @@ class Hook(unittest.TestCase):
         self.assertEqual(second.stdout, "")
 
     def test_cursor_format(self):
-        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2")
+        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").commit("two")
         out = r.hook({"hook_event_name": "stop", "status": "completed", "loop_count": 0, "workspace_roots": [str(r.path)]})
         self.assertIn("followup_message", out)
         self.assertIsNone(r.hook({"hook_event_name": "stop", "status": "aborted"}))
@@ -319,11 +326,11 @@ class Hook(unittest.TestCase):
         self.assertIsNone(r.hook({"hook_event_name": "Stop"}))
 
     def test_same_gap_raised_once_even_after_more_edits(self):
-        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2")
+        r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").commit("two")
         self.assertIsNotNone(r.hook({"hook_event_name": "Stop"}))
-        r.write("app.py", "3")  # agent decided it's internal, kept editing the same file
+        r.write("app.py", "3").commit("three")  # agent decided it's internal, kept editing the same file
         self.assertIsNone(r.hook({"hook_event_name": "Stop"}))
-        r.write("cli.py", "1")  # a new file is a new gap
+        r.write("cli.py", "1").commit("four")  # a new file is a new gap
         self.assertIn("cli.py", r.hook({"hook_event_name": "Stop"})["reason"])
 
     def test_stale_changelog_flagged_even_with_an_entry(self):

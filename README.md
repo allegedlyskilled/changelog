@@ -26,7 +26,9 @@ The second line adds the stop hook to `~/.claude/settings.json` and keeps everyt
 
 ## The stop hook
 
-When the agent is about to finish, `scripts/changelog_hook.py` checks the work that hasn't been pushed yet. If it changed files a user would notice and has no changelog entry, or the changelog is missing a tagged release, the hook sends the agent back to fix it. It also sends back new entries that read like marketing or AI filler. It raises each gap once and stays quiet in repos that don't keep a changelog.
+The skill updates the changelog once, when a session's work is wrapped up, not after every edit or answer. The hook runs at the end of every reply, so it only looks at commits that haven't been pushed yet and ignores uncommitted work. If those commits changed files a user would notice and have no changelog entry, or the changelog is missing a tagged release, the hook sends the agent back to fix it. It also sends back new entries that read like marketing or AI filler. It raises each gap once and stays quiet in repos that don't keep a changelog.
+
+Neither the skill nor the hook commits on its own say-so. The changelog is committed only when the user asked for a commit in that session or the repo's agent instructions (`CLAUDE.md`, `AGENTS.md`) tell agents to commit. Otherwise the entry is left in the working tree for you to commit. When it does commit, it follows the repo's own subject style, with no attribution lines.
 
 The hook answers in the format of whichever host called it. Claude Code and Cursor, now the Grok Build agents window, both document sending the agent back. Cursor reads the hooks in `~/.claude/settings.json` by default; `install_hook.py --cursor` also writes `~/.cursor/hooks.json` for setups where that import is off. The Grok Build terminal runs stop hooks but doesn't document a way to send a message back.
 
@@ -42,7 +44,7 @@ The skill is a `SKILL.md` plus standard-library Python, so any agent that reads 
 
 ## Evals
 
-`evals/` holds test cases in the `claude plugin eval` layout: versioned and date-only projects, a release that reconciles Unreleased, a changesets repo, a release-please repo, and a feature branch whose changelog stops two releases back.
+`evals/` holds test cases in the `claude plugin eval` layout: versioned and date-only projects, a release that reconciles Unreleased, a changesets repo, a release-please repo, a feature branch whose changelog stops two releases back, and a task with no request to commit, where the entry must be left uncommitted.
 
 ## License
 
