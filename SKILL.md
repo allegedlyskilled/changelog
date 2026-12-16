@@ -31,7 +31,7 @@ Two moments:
 1. **You just finished a code change** in a repo that keeps a changelog (a changelog file, a fragment folder, a release tool) or declares a version. Before you commit, or in the same commit, record the change. You know better than anyone what you built and why it matters, and that knowledge evaporates once the task is over. This is the primary moment; do not wait to be asked. If the stop hook is installed (see the end of this file) it sends you back here when you forget, but the skill does not depend on it.
 2. **The user asks** for a changelog update, a release, a version bump, or "what changed since X". Here git history is your main source, and the job is as much reconciliation as writing.
 
-**Don't ask, do it.** The developer should never have to request a changelog update or answer a question about one. Decide from the repo, write the entries, commit them with the work, and say in one line what you recorded. That includes catching up an outdated changelog (Step 3): if releases are missing, fill them in as part of the same update. The only things to leave alone without asking are released sections that already exist and anything that rewrites pushed history.
+**Don't ask, do it.** The developer should never have to request a changelog update or answer a question about one. Decide from the repo, write the entries, and say in one line what you recorded. Writing the entry is automatic; committing it is not (Step 6). That includes catching up an outdated changelog (Step 3): if releases are missing, fill them in as part of the same update. The only things to leave alone without asking are released sections that already exist and anything that rewrites pushed history.
 
 Not every change belongs in a changelog. Skip refactors with no behaviour change, test-only changes, CI, formatting, dependency bumps with no user effect, and typo fixes. If you are unsure whether a user would notice, ask whether they could tell the difference without reading the code. If no, leave it out. A changelog padded with internals buries the entries that matter.
 
@@ -206,9 +206,16 @@ The same applies to fragments: a fragment for a reverted change gets deleted, an
 
 Do this reconciliation every time, not only on release. It is cheap when the section is short and it is what keeps the release-day job small.
 
-## Step 6: commit
+## Step 6: commit, only when allowed
 
-If the code change is not yet committed, the changelog edit or fragment belongs in the same commit; a change and its entry are one unit of work. If the code is already committed, make a separate commit in the repo's existing commit style (check `git log --oneline -20`), with a subject like `Update changelog for 0.3.0` or `docs: changelog for --dry-run`, whichever matches the history. Sections you backfilled for missed releases go in a commit of their own, apart from the entry for today's work, so either can be reverted alone. In a generated-changelog repo there is no separate commit: get the feature commit's subject right. If the commit you just made is the latest one and not yet pushed, reword it with `git commit --amend`; if it is older or already pushed, leave it and mention it in one line. Stage the files you changed by name rather than `git add -A`, and look at `git status` first: running tests leaves `__pycache__`, `.pytest_cache` and similar behind, and committing them is the kind of mess the project owner would never make. No attribution lines.
+Never commit on this skill's say-so. Commit the changelog only when this session or the repo allows it:
+
+- **The session allows it**: the user asked you to commit in this session ("commit it", "commit the fix", "get it ready and commit"). That covers the entry for the work they asked about.
+- **The repo allows it**: the repo's agent instructions (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, `CONTRIBUTING`) tell agents to commit their work.
+
+Neither one: leave the changelog edit or fragment uncommitted beside the work, don't amend or reword any commit, and end your reply with one line saying the entry is written but not committed. A commit the user made themselves is not permission to add one of yours on top.
+
+When it is allowed: if the code change is not yet committed, the changelog edit or fragment belongs in the same commit; a change and its entry are one unit of work. If the code is already committed, make a separate commit in the repo's existing commit style (check `git log --oneline -20`), with a subject like `Update changelog for 0.3.0` or `docs: changelog for --dry-run`, whichever matches the history. Sections you backfilled for missed releases go in a commit of their own, apart from the entry for today's work, so either can be reverted alone. In a generated-changelog repo there is no separate commit: get the feature commit's subject right. If the commit you just made is the latest one and not yet pushed, reword it with `git commit --amend`; if it is older or already pushed, leave it and mention it in one line. Stage the files you changed by name rather than `git add -A`, and look at `git status` first: running tests leaves `__pycache__`, `.pytest_cache` and similar behind, and committing them is the kind of mess the project owner would never make. No attribution lines.
 
 ## Layout reference (Keep a Changelog)
 
@@ -235,7 +242,7 @@ Newest section first. Blank line between sections and between a heading and its 
 
 ## Stop hook: updates without anyone asking
 
-The skill description makes an agent reach for this skill after a change, but an agent can still forget. The stop hook closes that gap. `scripts/changelog_hook.py` runs when the agent is about to finish. In a repo that keeps a changelog, if the unpushed work changes files a user would notice and no changelog entry or fragment was written, it sends the agent back to write one, without asking the user, including any releases the changelog is missing. If new entries trip the sentence-level check, it sends the agent back to reword them, including entries it just asked for. In repos whose changelog is generated from commits it checks the wording of the unpushed commit subjects instead. It stays quiet everywhere else and never raises the same gap twice. Catch-up sections are committed only when the session committed its own work; otherwise they stay uncommitted for the developer to look at.
+The skill description makes an agent reach for this skill after a change, but an agent can still forget. The stop hook closes that gap. `scripts/changelog_hook.py` runs when the agent is about to finish. In a repo that keeps a changelog, if the unpushed work changes files a user would notice and no changelog entry or fragment was written, it sends the agent back to write one, without asking the user, including any releases the changelog is missing. If new entries trip the sentence-level check, it sends the agent back to reword them, including entries it just asked for. In repos whose changelog is generated from commits it checks the wording of the unpushed commit subjects instead. It stays quiet everywhere else and never raises the same gap twice. It follows Step 6 on committing: entries and catch-up sections are committed only when the user asked for a commit this session or the repo's agent instructions say to; otherwise they stay uncommitted for the developer to look at.
 
 Installed as a Claude Code plugin, the hook comes with it (`hooks/hooks.json`). Installed as a skill folder, turn it on once per machine:
 
@@ -278,4 +285,4 @@ This skill is plain `SKILL.md` plus stdlib scripts, so it works in any agent tha
 
 ## Output
 
-Report in one or two lines what you recorded and where (the section heading, the fragment file, or the commit subject). If you skipped it because nothing was user-visible, say that in one line so the user knows it was a decision, not an omission.
+Report in one or two lines what you recorded and where (the section heading, the fragment file, or the commit subject), and whether it is committed or left for the developer to commit. If you skipped it because nothing was user-visible, say that in one line so the user knows it was a decision, not an omission.

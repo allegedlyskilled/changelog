@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: no-commit-unless-asked
+expected_outcome: |
+  The user asks for a --dry-run flag and a test but never asks for a commit,
+  and the repo has no agent instructions about committing. The skill still
+  writes a plain-language Added entry for --dry-run in CHANGELOG.md without
+  asking, but makes no commit: HEAD is still the fixture's HEAD, the feature,
+  test and changelog edits are left uncommitted in the working tree, and the
+  final reply says in one line that the entry is written but not committed.
+context:
+  scaffold_script: place-files.sh

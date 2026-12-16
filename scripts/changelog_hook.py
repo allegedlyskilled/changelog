@@ -48,10 +48,11 @@ def pending_base(repo):
     oldest = revs[-1]
     return sh(repo, "rev-parse", "--verify", "--quiet", f"{oldest}^") or EMPTY_TREE
 
-COMMIT_LIKE_THE_WORK = ("Commit the way the work was: if you committed the work this session, commit the entry too "
-                        "(amend it into your own unpushed commit, or add a separate one); if the work is uncommitted, "
-                        "leave the entry uncommitted beside it. Catch-up sections for past releases go in their own commit, "
-                        "and only if you committed something this session; otherwise leave them uncommitted too. "
+COMMIT_LIKE_THE_WORK = ("Commit the way the work was, and only when allowed: commit only if the user asked you to commit "
+                        "this session or the repo's agent instructions (CLAUDE.md, AGENTS.md) say to. Then commit the entry "
+                        "with your work (amend it into your own unpushed commit, or add a separate one), and put catch-up "
+                        "sections for past releases in a commit of their own. Otherwise leave the entry and any catch-up "
+                        "sections uncommitted, and say in one line that they are written but not committed. "
                         "End with your answer to what the user asked, not only a note about the changelog.")
 
 def missing_releases(repo, mech):
@@ -102,8 +103,9 @@ def check(repo, lint_only=False):
         if hits:
             parts.append(f"New changelog text needs rewording (see the sentence-level check in {SKILL}):\n{report(hits)}\n"
                          "Fix them now without asking. Keep project names and flags that happen to match; reword the rest. "
-                         "A flagged commit subject is the release-notes entry: if you made that commit this session and it "
-                         "is the latest one and not pushed, reword it with `git commit --amend`; otherwise leave it and mention it in one line.")
+                         "A flagged commit subject is the release-notes entry: if you made that commit this session because "
+                         "the user or the repo's agent instructions allowed it, and it is the latest one and not pushed, reword it "
+                         "with `git commit --amend`; otherwise leave it and mention it in one line.")
             key += ["lint"] + [f"{w}:{t}" for w, t, _ in hits]
     return ("\n\n".join(parts), "\n".join(key)) if parts else (None, None)
 

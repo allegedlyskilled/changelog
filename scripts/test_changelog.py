@@ -336,7 +336,7 @@ class Hook(unittest.TestCase):
         (r.path / ".git" / "changelog-hook-seen").unlink()
         reason = r.hook({"hook_event_name": "Stop"})["reason"]
         self.assertEqual(reason.count("Commit the way"), 1)
-        self.assertIn("only if you committed something this session", reason)
+        self.assertIn("commit only if the user asked you to commit this session", reason)
 
     def test_generated_repos_not_nagged(self):
         r = Repo().write("cliff.toml", "").write("CHANGELOG.md", KAC).write("src/a.rs", "1").commit("one").write("src/a.rs", "2")

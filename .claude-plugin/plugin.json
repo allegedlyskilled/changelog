@@ -1,6 +1,6 @@
 {
   "name": "changelog",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keeps the changelog current on its own: writes each change where the repo records it, in plain language, and fills in releases an outdated changelog missed",
   "author": { "name": "allegedlyskilled" }
 }
