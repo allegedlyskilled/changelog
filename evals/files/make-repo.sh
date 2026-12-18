@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make-repo.sh DEST SCENARIO    SCENARIO: versioned | unversioned | release | sameday | changesets | releaseplease | stalebranch
+# make-repo.sh DEST SCENARIO    SCENARIO: versioned | unversioned | release | sameday | changesets | releaseplease | stalebranch | houserules
 set -eu
 DEST=$1; SCENARIO=$2
 rm -rf "$DEST"; mkdir -p "$DEST"; cd "$DEST"
@@ -415,5 +415,88 @@ PY
   d 2025-06-19; sed -i 's/version = "1.1.0"/version = "1.2.0"/' pyproject.toml; git add . && git commit -qm "Bump to 1.2.0" && git tag v1.2.0
   git checkout -qb feat/json
   d 2025-07-01; sed -i 's/^def render(rows):/def render(rows):\n    """Rows as aligned text, one line per row."""/' tabletidy/cli.py; git add . && git commit -qm "Document render"
+
+elif [ "$SCENARIO" = houserules ]; then
+  # CONTRIBUTING.md sets the form of an entry: past-tense headline, one to three sub-bullets. The rest only shows in
+  # the file: date headings despite deploy tags, no group headings, no backticks
+  printf '# jotbox\n\nKeep short notes from the command line.\n\n    python jotbox.py add "buy milk"\n    python jotbox.py list\n\nNotes are stored in `~/.jotbox.json`.\n' > README.md
+  cat > CONTRIBUTING.md <<'MD'
+# Contributing
+
+Run `python3 -m unittest` before you push.
+
+## Changelog
+
+- Start each entry with a headline whose first word is a past-tense verb.
+- Put the details in one to three indented sub-bullets under it.
+MD
+  cat > jotbox.py <<'PY'
+import json
+import pathlib
+import sys
+
+STORE = pathlib.Path.home() / '.jotbox.json'
+
+
+def load():
+    return json.loads(STORE.read_text()) if STORE.exists() else []
+
+
+def save(notes):
+    STORE.write_text(json.dumps(notes))
+
+
+def main(argv):
+    if argv[:1] == ['add']:
+        save(load() + [' '.join(argv[1:])])
+    elif argv[:1] == ['list']:
+        print('\n'.join(load()))
+    else:
+        sys.exit('usage: jotbox.py add TEXT | list')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
+PY
+  cat > test_jotbox.py <<'PY'
+import pathlib
+import tempfile
+import unittest
+
+import jotbox
+
+
+class Store(unittest.TestCase):
+    def test_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            jotbox.STORE = pathlib.Path(d) / 'notes.json'
+            jotbox.save(['a'])
+            self.assertEqual(jotbox.load(), ['a'])
+
+
+if __name__ == '__main__':
+    unittest.main()
+PY
+  printf '__pycache__/\n' > .gitignore
+  cat > CHANGELOG.md <<'MD'
+# Changelog
+
+## 2025-07-12
+
+- Added a list command.
+  - Prints one note per line, oldest first.
+  - Prints nothing when there are no notes.
+
+## 2025-06-30
+
+- Fixed notes with accents being saved as question marks.
+  - Notes saved before this fix have to be typed again.
+
+## 2025-06-21
+
+- Added the add command.
+  - Saves everything after the word add as one note.
+MD
+  d 2025-07-12; git add . && git commit -qm "Add list command" && git tag v0.4.0
 fi
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE

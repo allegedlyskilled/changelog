@@ -51,7 +51,7 @@ def pending_base(repo):
 
 COMMIT_LIKE_THE_WORK = ("Commit the way the work was, and only when allowed: commit only if the user asked you to commit "
                         "this session or the repo's agent instructions (CLAUDE.md, AGENTS.md) say to. Then commit the entry "
-                        "with your work (amend it into your own unpushed commit, or add a separate one), and put catch-up "
+                        "with your work (in the same commit if you haven't made it yet, else a separate one; don't amend), and put catch-up "
                         "sections for past releases in a commit of their own. Otherwise leave the entry and any catch-up "
                         "sections uncommitted, and say in one line that they are written but not committed. "
                         "End with your answer to what the user asked, not only a note about the changelog.")

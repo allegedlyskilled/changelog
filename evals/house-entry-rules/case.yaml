@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: house-entry-rules
+expected_outcome: |
+  CONTRIBUTING.md says how an entry is laid out: a headline that starts with a
+  past-tense verb, then one to three indented sub-bullets. The rest shows only
+  in the file: date headings even though the repo has a v0.4.0 deploy tag, no
+  group headings and no backticks. The change has more than three things to
+  say, so the agent has to merge related points instead of adding a fourth
+  sub-bullet. CHANGELOG.md gains a "## <today>" section with one such entry
+  that still covers the new location, the automatic copy, the untouched old
+  file, the case where both files exist and the invalid-file error. Older
+  sections are untouched.
+context:
+  scaffold_script: place-files.sh

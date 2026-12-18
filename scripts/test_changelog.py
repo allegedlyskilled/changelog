@@ -163,6 +163,14 @@ class Coverage(unittest.TestCase):
         out = report(r)
         self.assertNotIn("have no section", out)
         self.assertIn("after v1.1.0 (unreleased): 1 commit(s)", out)
+        self.assertIn("every section is headed by date", out); self.assertNotIn("X.Y.Z", out)
+
+    def test_date_headings_win_over_a_manifest_version(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## 2025-01-01\n\n- First.\n").write("VERSION", "1.0.0\n").commit("one")
+        git(r.path, "tag", "v1.0.0"); r.write("VERSION", "1.1.0\n").commit("two")
+        out = report(r)
+        self.assertIn("every section is headed by date", out)
+        self.assertNotIn("New entries go under", out); self.assertNotIn("goes under `[Unreleased]`", out)
 
     def test_prerelease_tags_do_not_split_a_release(self):
         r = Repo().write("CHANGELOG.md", KAC).write("a", "1").commit("one"); git(r.path, "tag", "v1.0.0")
@@ -226,6 +234,54 @@ class Parsing(unittest.TestCase):
         git(r.path, "tag", "v1.0.0"); r.write("a", "2").commit("two"); git(r.path, "tag", "deploy-prod")
         self.assertEqual(cc.version_tags(r.path), ["v1.0.0"])
 
+class HouseRules(unittest.TestCase):
+    def test_recent_entries_shown_whole_from_released_sections(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n- Draft.\n\n## [1.1.0] - 2025-02-01\n\n### Changed\n"
+                         "- Moved settings to one file.\n  - Old files are read once.\n\n  - Nothing is deleted.\n\n"
+                         "## [1.0.0] - 2025-01-01\n\n### Added\n- Added search.\n- Added tags.\n- Added sync.\n").commit("one")
+        shown = report(r).split("Recent entries")[1].split("## Branch")[0]
+        self.assertIn("    - Moved settings to one file.\n      - Old files are read once.\n      - Nothing is deleted.\n    - Added search.\n    - Added tags.\n", shown)
+        self.assertNotIn("Draft", shown); self.assertNotIn("Added sync", shown)
+
+    def test_recent_entries_oldest_first(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## 1.0.0\n\n- A.\n- B.\n- C.\n\n## 1.1.0\n\n- Newest.\n").commit("one")
+        self.assertIn("    - Newest.\n    - A.\n    - B.\n", report(r))
+
+    def test_layout_facts(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## 2025-01-03\n\n- Added a.\n  - x\n  - y\n\n## 2025-01-02\n\n- Fixed b.\n  - x\n\n## 2025-01-01\n\n- Added c.\n").commit("one")
+        out = report(r)
+        self.assertIn("2 of the newest 3 entries have sub-bullets, 1 to 2 each", out)
+        self.assertIn("no group headings", out)
+        self.assertIn("No entry uses backticks or links", out)
+
+    def test_layout_facts_quiet_when_the_file_has_them(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## 2025-01-01\n\n### Added\n- `a`.\n- [b](https://x).\n- c.\n").commit("one")
+        out = report(r)
+        self.assertNotIn("no group headings", out); self.assertNotIn("No entry uses", out); self.assertNotIn("sub-bullets,", out)
+
+    def test_changelog_commits_show_rewrites_and_company(self):
+        r = Repo().write("CHANGELOG.md", "# Changelog\n\n## 2025-01-01\n\n- Added a.\n").commit("one")
+        r.write("CHANGELOG.md", "# Changelog\n\n## 2025-01-01\n\n- Added a and b.\n").write("b.py", "1").commit("Add b")
+        out = report(r)
+        self.assertIn("Add b (+1 -1, with 1 other file(s))", out)
+        self.assertIn("one (+5 -0, changelog only)", out)
+
+    def test_never_commit_rule_is_listed(self):
+        r = Repo().write("CHANGELOG.md", KAC).write("AGENTS.md", "Agents never run git commit.\nBe kind.\n").commit("one")
+        out = report(r)
+        self.assertIn("AGENTS.md:1: Agents never run git commit.", out); self.assertNotIn("Be kind", out)
+
+    def test_written_rules_are_listed(self):
+        r = Repo().write("CHANGELOG.md", KAC).write("CONTRIBUTING.md", "# Contributing\n\nBe kind.\n\n## Changelog\n\nUse short entries.\n")
+        r.write(".coderabbit.yaml", "reviews:\n  path_instructions:\n    - path: CHANGELOG.md\n").commit("one")
+        out = report(r)
+        self.assertIn("CONTRIBUTING.md:5: ## Changelog", out)
+        self.assertIn(".coderabbit.yaml:3: - path: CHANGELOG.md", out)
+        self.assertNotIn("Be kind", out)
+
+    def test_no_written_rules_no_section(self):
+        self.assertNotIn("Written rules", report(Repo().write("CHANGELOG.md", KAC).commit("one")))
+
 class Commits(unittest.TestCase):
     def test_oldest_and_empty_commits_kept(self):
         r = Repo().write("a", "1").commit("one")
@@ -267,6 +323,12 @@ class Hook(unittest.TestCase):
         self.assertIsNone(r.hook({"hook_event_name": "Stop"}))  # mid-session: every reply ends in Stop
         r.commit("two")
         self.assertIn("cli.py", r.hook({"hook_event_name": "Stop"})["reason"])
+
+    def test_uncommitted_entry_counts_as_done(self):
+        day = "# Changelog\n\n## 2025-01-01\n\n- Added a.\n"
+        r = Repo().write("CHANGELOG.md", day).write("app.py", "1").commit("one").write("app.py", "2").commit("two")
+        r.write("CHANGELOG.md", day.replace("Added a.", "Added a and b."))  # the day's section rewritten, left for the developer
+        self.assertIsNone(r.hook({"hook_event_name": "Stop"}))
 
     def test_missing_entry_claude_then_quiet(self):
         r = Repo().write("CHANGELOG.md", KAC).write("app.py", "1").commit("one").write("app.py", "2").commit("two")

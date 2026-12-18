@@ -373,7 +373,7 @@ def parse_changelog(path, text=None):
     groups = {s.lower() for sec in sections for s in sec["subheads"]}
     if not sections:
         fmt = "unknown"
-    elif all(s["date"] and not s["version"] for s in sections):
+    elif (dated := [s for s in sections if s["version"] != "Unreleased"]) and all(s["date"] and not s["version"] for s in dated):
         fmt = "date-stamped headings"
     elif groups & CONV_GROUPS:
         fmt = "generated style (Features / Bug Fixes groups)"
@@ -393,6 +393,48 @@ def parse_changelog(path, text=None):
         "oldest_first": len(vers) > 1 and _vkey(vers[0]) < _vkey(vers[-1]),
     }
     return sections, fmt, len(lines), style
+
+def recent_entries(sections, lines, oldest_first, n=3):
+    """The newest n released entries, each with its nested lines, as examples of the form to copy."""
+    ends = [s["line"] - 1 for s in sections[1:]] + [len(lines)]
+    released = [(s["line"], e) for s, e in zip(sections, ends) if s["version"] != "Unreleased"]
+    out = []
+    for start, end in reversed(released) if oldest_first else released:
+        for l in lines[start:end]:
+            if re.match(r"[-*+] ", l):
+                out.append([l.rstrip()])
+            elif out and l[:1].isspace() and l.strip():
+                out[-1].append(l.rstrip())
+        if len(out) >= n:
+            break
+    return out[:n]
+
+def layout_facts(sections, lines, oldest_first):
+    """What entries in this file have in common that the examples in SKILL.md don't."""
+    entries = recent_entries(sections, lines, oldest_first, 20)
+    if len(entries) < 3:
+        return []  # too little to call a habit
+    facts = []
+    nested = [n for n in (sum(bool(re.match(r"\s+[-*+] ", l)) for l in e) for e in entries) if n]
+    if nested:
+        facts.append(f"{len(nested)} of the newest {len(entries)} entries have sub-bullets, {min(nested)} to {max(nested)} each.")
+    if not any(s["subheads"] for s in sections):
+        facts.append("Sections have no group headings: don't add `### Added` or the like.")
+    text = "\n".join(l for e in entries for l in e)
+    unused = [name for name, rx in (("backticks", r"`"), ("links", r"\]\(|https?://")) if not re.search(rx, text)]
+    if unused:
+        facts.append(f"No entry uses {' or '.join(unused)}: leave them out of new ones.")
+    return facts
+
+RULE_FILES = re.compile(r"(^|/)((CLAUDE|AGENTS|GEMINI|CONTRIBUTING)(\.(md|rst|txt))?|copilot-instructions\.md|pull_request_template\.md"
+                        r"|\.cursorrules|\.coderabbit\.ya?ml)$|(^|/)\.(cursor|claude)/rules/", re.I)
+
+def written_rules(repo):
+    """file:line: text for each mention of the changelog, or of not committing, in contributor, agent and review-bot instructions."""
+    files = sh(repo, "ls-files", "-co", "--exclude-standard").splitlines()
+    return [f"{f}:{i}: {l.strip()[:160]}" for f in files if RULE_FILES.search(f)
+            for i, l in enumerate(read(pathlib.Path(repo) / f).splitlines(), 1)
+            if re.search(r"change[ -]?log|release notes|(\bnever|\bnot|n't)\b.{0,30}\bcommit", l, re.I)]
 
 def _vkey(v):
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
@@ -480,12 +522,23 @@ def main():
         print(f"- **{m['tool']}** ({m['kind']}, goes in {m['where']}): {m['how']}")
     if mech[0]["kind"] != "manual" and cl:
         print(f"- {cl_rel} exists but is written by the tool above; edit it by hand only if its recent history (below) shows hand edits between releases.")
+    rules = written_rules(repo)
+    if rules:
+        print("- Written rules that mention the changelog or not committing. Read each in its file, with the lines around it, and follow them:")
+        for x in rules[:12]:
+            print(f"  - {x}")
+        if len(rules) > 12: print(f"  - ... and {len(rules) - 12} more mention(s)")
     if cl:
-        touches = sh(repo, "log", "-6", "--date=short", "--format=%h %ad %s", "--", cl_rel).splitlines()
+        touches = sh(repo, "log", "-6", "--date=short", "--format=%x1e%h %ad %s", "--numstat", "--full-diff", "--", cl_rel).split("\x1e")[1:]
         if touches:
-            print(f"- Last commits that touched {cl_rel} (copy the pattern: entries land with each change, or only at release):")
+            print(f"- Last commits that touched {cl_rel}, with the lines they added to it and removed from it (copy the pattern: "
+                  "entries land with each change or only at release, with the code or on their own; removed lines can mean the current section gets rewritten):")
             for t in touches:
-                print(f"  - {t}")
+                head, *stats = t.strip().splitlines()
+                rows = [s.split("\t") for s in stats if s.count("\t") == 2]
+                own = next((f"+{a} -{d}, " for a, d, f in rows if f == cl_rel), "")
+                n = sum(f != cl_rel for _, _, f in rows)
+                print(f"  - {head} ({own}{f'with {n} other file(s)' if n else 'changelog only'})")
     if others:
         print(f"- Other changelogs (monorepo): {', '.join(others[:12])}{' ...' if len(others) > 12 else ''}. Update the one whose folder holds the files you changed.")
 
@@ -517,14 +570,19 @@ def main():
     if not cov["missing"] and not elsewhere:
         print("- No released versions are missing.")
 
+    date_headed = fmt == "date-stamped headings"
     print("\n## Version\n")
+    if date_headed: print(f"- In {cl_rel} every section is headed by date. New work goes under today's date, in the shape of "
+                          f"`{next(s['title'] for s in sections if s['date'])}`, whatever version the tags or a manifest give.")
     if ver: print(f"- Version source: {src} -> **{ver}**")
-    elif vtags: print(f"- Version source: no version file found, but version tags exist (latest {last_tag}): the project is versioned. Use `[X.Y.Z] - <date>` headings that match the tags, not dates.")
-    else: print("- Version source: none found (project does not declare a version; use date-stamped headings)")
+    elif vtags and not date_headed: print(f"- Version source: no version file found, but version tags exist (latest {last_tag}): the project is versioned. Use `[X.Y.Z] - <date>` headings that match the tags, not dates.")
+    elif not date_headed: print("- Version source: none found (project does not declare a version; use date-stamped headings)")
     print(f"- Latest version tag reachable from HEAD: {f'{last_tag} ({tag_date(repo, last_tag)})' if last_tag else 'none'}")
     nv, tv = norm(ver), tag_version(last_tag) if last_tag else None
     released_elsewhere = nv and any(tag_version(t) == nv for t in version_tags(repo, merged=False))
-    if nv and released_elsewhere:
+    if date_headed:
+        pass  # no version heading to choose
+    elif nv and released_elsewhere:
         print(f"- {ver} is already tagged on another branch: it is not this work's version. New entries go under `[Unreleased]`.")
     elif nv and tv and vkey(nv) > vkey(tv):
         print(f"- Manifest ({ver}) is ahead of the latest tag ({tv}): a release of **{ver}** is in progress. New entries go under "
@@ -554,7 +612,13 @@ def main():
         if manual and style["bullet"] != "-": print(f"- Bullets use `{style['bullet']}`.")
         if manual and style["link_refs"]: print("- Has a link-reference block at the bottom; add a line for any new version.")
         if manual and style["oldest_first"]: print("- Oldest section is first: append new sections at the end.")
-        if fmt == "date-stamped headings":
+        for fact in layout_facts(sections, cl_lines, style["oldest_first"]) if manual else []:
+            print(f"- {fact}")
+        recent = recent_entries(sections, cl_lines, style["oldest_first"]) if manual else []
+        if recent:
+            print("- Recent entries. Copy their form (opening word and tense, length, whether and how far they nest):\n")
+            print("\n".join(f"    {l}" for e in recent for l in e) + "\n")
+        if date_headed:
             print("- Date-headed: unrecorded commits go in one section per day that had user-visible changes, dated with that day.")
     else:
         print("- No changelog file found." + (" Create CHANGELOG.md (Keep a Changelog layout) if the change is worth recording." if mech[0]["kind"] == "manual" else ""))
