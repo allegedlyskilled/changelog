@@ -1,4 +1,4 @@
-# changelog
+# <img src=".claude-plugin/icon.svg" alt="" width="48" align="absmiddle"> changelog
 
 A Claude Code skill that keeps a project's changelog current without anyone asking. After a change a user would notice, it writes the entry where the repo records changes: the changelog file itself, a fragment file for changesets, towncrier, scriv, changie or reno, or the commit subject when release-please, semantic-release or git-cliff build the changelog from commits. It follows the repo's written changelog rules and the form of its existing entries, keeps date headings where the file uses them, otherwise picks the heading from the version file and the tags, and writes entries in plain language for the people who use the project.
 
